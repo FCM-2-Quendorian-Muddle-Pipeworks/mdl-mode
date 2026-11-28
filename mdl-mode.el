@@ -2,7 +2,7 @@
 
 ;; Copyright (C) 2026 Benjamin Slade
 
-;; Author: Benjamin Slade
+;; Author: Benjamin Slade 
 ;; Maintainer: Benjamin Slade
 ;; Version: 0.1.0
 ;; Package-Requires: ((emacs "25.1"))
@@ -11,7 +11,7 @@
 
 ;;; Commentary:
 
-;; Major mode for editing MDL (Muddle) and ZIL source.
+;; Major mode for editing MDL (Muddle) and ZIL code.
 ;;
 ;; Provides reader-aware syntax highlighting, font-lock for selected
 ;; special forms and definitions, Imenu indexing, and file associations
@@ -19,12 +19,21 @@
 ;;
 ;; The reader scanner handles standard MDL syntax. It does not attempt
 ;; to interpret runtime `READ-TABLE!-' settings.
+;;
+;; Can use with use-package like:
+;;
+;; (use-package mdl-mode
+;;  :ensure nil
+;;  :load-path "~/.emacs.d/lisp/equake"
+;;  :hook (mdl-mode . rainbow-delimiters-mode))
+;;
 
 ;;; Code:
 
 (require 'lisp-mode)
 (require 'imenu)
-(require 'rainbow-delimiters nil t)
+
+(declare-function common-lisp-indent-function "cl-indent" (indent-point state))
 
 ;;;; Customisation
 
@@ -45,6 +54,9 @@
     (modify-syntax-entry ?\] ")[" table)
     (modify-syntax-entry ?\{ "(}" table)
     (modify-syntax-entry ?\} "){" table)
+
+      ;; Vertical bar is an ordinary MDL atom character.
+    (modify-syntax-entry ?| "." table)
 
     ;; MDL comments are reader objects, not line comments.
     ;; (single `;' comments out following MDL object, regardless of line breaks)
@@ -282,27 +294,110 @@ Return the position after the object, or nil if incomplete."
 
 ;;;; Syntax propertisation
 
-(defun mdl--syntax-propertise (_start _end)
-  "Install syntax properties for standard MDL comments.
-Scan from the beginning so that comments spanning lines and
-nested inside compound objects are recognised consistently."
-  (save-excursion
-    (goto-char (point-min))
-    (while (< (point) (point-max))
-      (mdl--reader-skip-whitespace)
-      (let ((before (point)))
-        (when (< before (point-max))
-          (mdl--reader-scan-object t)
-          ;; Never rewind after a failed scan. If the scanner
-          ;; made no progress, skip one character to guarantee
-          ;; termination.
-          (when (<= (point) before)
-            (forward-char 1)))))))
-
 (defun mdl--extend-syntax-region (_start _end)
-  "Extend syntax propertisation to the entire buffer."
+  "Extend syntax propertisation to the entire accessible buffer."
   (cons (point-min) (point-max)))
 
+(defun mdl--syntax-propertise (start end)
+  "Install syntax properties for standard MDL comments between START and END."
+  (with-silent-modifications
+    (remove-text-properties start end '(syntax-table nil)))
+  ;; The syntax-propertise function must advance point.
+  (goto-char start)
+  (while (< (point) end)
+    (mdl--reader-skip-whitespace)
+    (let ((before (point)))
+      (when (< before end)
+        (mdl--reader-scan-object t)
+        (when (<= (point) before)
+          (forward-char 1)))))
+  (when (< (point) end)
+    (goto-char end)))
+
+;;;; Font locking helpers
+(defun mdl--declaration-opener-p (position)
+  "Return non-nil if POSITION opens the operand list of a #DECL."
+  (save-excursion
+    (goto-char position)
+    (skip-chars-backward " \t\r\n")
+    (looking-back "#DECL\\_>" (max (point-min) (- (point) 5)))))
+
+(defun mdl--declaration-element-at (position)
+  "Return the top-level #DECL element containing POSITION.
+The result is (INDEX START END DECL-OPEN), where INDEX is zero-based."
+  (let ((open (nth 1 (syntax-ppss position)))
+        decl-open)
+    ;; Find the enclosing #DECL operand list.
+    (while (and open (not decl-open))
+      (when (and (eq (char-after open) ?\()
+                 (mdl--declaration-opener-p open))
+        (setq decl-open open))
+      (unless decl-open
+        (setq open
+              (nth 1
+                   (syntax-ppss
+                    (max (point-min) (1- open))))))
+    (when decl-open
+      (let ((decl-end (scan-sexps decl-open 1))
+            (index 0)
+            result)
+        (when decl-end
+          (save-excursion
+            (goto-char (1+ decl-open))
+            (while (and (< (point) (1- decl-end))
+                        (not result))
+              (forward-comment (point-max))
+              (skip-chars-forward " \t\r\n")
+              (unless (>= (point) (1- decl-end))
+                (let* ((start (point))
+                       (end (condition-case nil
+                                (scan-sexps start 1)
+                              (scan-error nil))))
+                  (if (not end)
+                      (goto-char (1- decl-end))
+                    (if (and (<= start position)
+                             (< position end))
+                        (setq result
+                              (list index start end decl-open))
+                      (goto-char end)
+                      (setq index (1+ index))))))))
+        result))))))
+
+(defun mdl--match-declaration-token (limit kind)
+  "Match declaration tokens up to LIMIT.
+KIND is either `variable' or `type'."
+  (let ((regexp "[[:alnum:]_][[:alnum:]_:!?-]*")
+        found)
+    (while (and (not found)
+                (re-search-forward regexp limit t))
+      (let* ((start (match-beginning 0))
+             (end (match-end 0))
+             (state (syntax-ppss start))
+             (element (mdl--declaration-element-at start)))
+        (when (and element
+                   (not (nth 3 state))
+                   (not (nth 4 state)))
+          (let ((index (nth 0 element))
+                (element-start (nth 1 element)))
+            (when
+                (if (eq kind 'variable)
+                    ;; A declaration group is a list of names.
+                    (and (zerop (% index 2))
+                         (eq (nth 1 state) element-start))
+                  ;; A type specification may contain nested forms.
+                  (and (= (% index 2) 1)))
+              (set-match-data (list start end start end))
+              (setq found t)))))
+    found)))
+
+(defun mdl--match-declaration-variable (limit)
+  "Match declared variable names in #DECL forms up to LIMIT."
+  (mdl--match-declaration-token limit 'variable))
+
+(defun mdl--match-declaration-type (limit)
+  "Match type identifiers in #DECL forms up to LIMIT."
+  (mdl--match-declaration-token limit 'type))
+  
 ;;;; Font locking
 
 (defun mdl--search-code (regexp limit)
@@ -331,9 +426,16 @@ nested inside compound objects are recognised consistently."
        "PACKAGE" "ENDPACKAGE" "ENTRY" "USE"
        "COND" "PROG" "REPEAT" "RETURN"
        "AGAIN" "BIND" "UNBIND"
-       ;; ZIL definition forms.
+       ;; ZIL(ish) definition forms.
        "ROUTINE" "OBJECT" "ROOM" "GLOBAL"
-       "CONSTANT" "PROPDEF" "SYNTAX")
+       "CONSTANT" "PROPDEF" "SYNTAX"
+       ;; Common control flow, predicates & world manipulation.
+       "RTRUE" "RFALSE" "TELL" "CRLF"
+       "PRINTI" "PRINTN" "PRINTD" "PRINTC" "PRINTB"
+       "AND" "OR" "NOT" "EQUAL?" "EMPTY?" "N==?" "==?" "ZERO?"
+       "G?" "L?" "G=?" "L=?" "1?" "0?"
+       "FSET" "FSET?" "FCLEAR" "GETP" "PUTP" "GET" "PUT"
+       "MOVE" "REMOVE" "IN?" "FIRST?" "NEXT?" "LOC")
      t)
     "\\)\\_>")
    limit))
@@ -350,6 +452,12 @@ nested inside compound objects are recognised consistently."
    ",\\([[:alpha:]][[:alnum:]!?_-]*\\)"
    limit))
 
+(defun mdl--match-type-tag (limit)
+  "Match MDL `#TYPE' markers such as `#DECL', `#FALSE', and `#SPLICE'."
+  (mdl--search-code
+   "#[[:alpha:]][[:alnum:]!?_-]*"
+   limit))
+
 (defconst mdl--function-definition-forms
   '("DEFINE" "DEFMAC" "ROUTINE")
   "Forms that introduce function definitions.")
@@ -361,6 +469,12 @@ nested inside compound objects are recognised consistently."
 (defconst mdl--constant-definition-forms
   '("CONSTANT")
   "Forms that introduce constant definitions.")
+
+(defun mdl--match-character-literal (limit)
+  "Match MDL and ZIL character literals such as !\\A, !\\SPACE, or !\"A."
+  (mdl--search-code
+   "!\\(?:\\\\\\(?:[[:alpha:]]+\\|.\\)\\|\".\\)"
+   limit))
 
 (defconst mdl--imenu-definition-forms
   '("DEFINE" "DEFMAC" "ENTRY"
@@ -410,11 +524,9 @@ On success, match group 1 is the definition name."
   (mdl--match-definition limit mdl--constant-definition-forms))
 
 (defconst mdl-mode-font-lock-keywords
-  '(
-    ;; Special forms.
+  '(;; Special forms.
     (mdl--match-keyword
      (1 font-lock-keyword-face))
-
     ;; Names introduced by definition forms.
     (mdl--match-function-definition
      (1 font-lock-function-name-face))
@@ -422,21 +534,58 @@ On success, match group 1 is the definition name."
      (1 font-lock-variable-name-face))
     (mdl--match-constant-definition
      (1 font-lock-constant-face))
-
     ;; MDL value references.
     (mdl--match-local-reference
      (1 font-lock-variable-name-face))
     (mdl--match-global-reference
-     (1 font-lock-constant-face)))
+     (1 font-lock-constant-face))
+    ;; Character literals.
+    (mdl--match-character-literal
+     (0 font-lock-constant-face))
+    ;; Typed object markers (`#FALSE', `#SPLICE', `#DECL' etc.).
+    (mdl--match-type-tag
+     (0 font-lock-type-face))
+    ;; Names and type identifiers in #DECL declarations.
+    ;; (mdl--match-declaration-variable
+    ;;  (1 font-lock-variable-name-face))
+    ;; (mdl--match-declaration-type
+    ;;  (1 font-lock-type-face))
+    )
   "Font-lock rules for MDL and ZIL mode.")
 
 ;;;; Comment insertion
 
-(defun mdl-insert-comment ()
-  "Insert an empty MDL string comment."
+(defun mdl--reader-object-at-point (position)
+  "Return the next MDL object or reader comment at or after POSITION."
+  (save-excursion
+    (goto-char position)
+    (mdl--reader-skip-whitespace)
+    (when (< (point) (point-max))
+      (let ((start (point)))
+        (if (eq (char-after) ?\;)
+            (let ((end (mdl--reader-scan-comment nil)))
+              (unless end
+                (user-error "Incomplete MDL reader comment"))
+              (list 'comment start end))
+          (let ((end (mdl--reader-scan-object nil)))
+            (unless end
+              (user-error "Cannot find end of MDL object"))
+            (list 'object start end)))))))
+
+(defun mdl-toggle-comment-form ()
+  "Toggle a `;' reader comment on the MDL/ZIL object at or after point."
   (interactive)
-  (insert "; ")
-  (backward-char 1))
+  (when (nth 3 (syntax-ppss))
+    (user-error "Cannot toggle reader comment inside a string"))
+  (let ((target (mdl--reader-object-at-point (point))))
+    (unless target
+      (user-error "No MDL object at or after point"))
+    (pcase target
+      (`(comment ,start ,_end)
+       (delete-region start (1+ start)))
+      (`(object ,start ,_end)
+       (goto-char start)
+       (insert ";")))))
 
 ;;;; Imenu
 
@@ -458,7 +607,7 @@ On success, match group 1 is the definition name."
 (defvar mdl-mode-map
   (let ((map (make-sparse-keymap)))
     (set-keymap-parent map lisp-mode-map)
-    (define-key map (kbd "M-;") #'mdl-insert-comment)
+    (define-key map (kbd "C-x C-;") #'mdl-toggle-comment-form)
     map)
   "Keymap for MDL mode.")
 
@@ -470,32 +619,62 @@ On success, match group 1 is the definition name."
 
 (defcustom mdl-indent-specs
   '((define . 2)
+    (defmac . 2)
     (routine . 2)
     (object . 1)
-    (prog . 1))
+    (room . 1)
+    (global . 1)
+    (constant . 1)
+    (propdef . 1)
+    (prog . 1)
+    (repeat . 0)
+    (bind . 0)
+    (cond . 0)
+    (tell . 0)
+    (syntax . 0))
   "Indentation specifications for MDL and ZIL forms.
 Each entry is (FORM . NUMBER), where NUMBER is the number
 of distinguished arguments before the body."
   :type '(alist :key-type symbol :value-type integer)
   :group 'mdl)
 
-(defun mdl--lisp-indent-function (indent-point state)
-  "Indent MDL/ZIL forms using Lisp indentation as the foundation.
-Use `mdl-indent-specs' for forms with distinguished header
-arguments; delegate all other forms to `lisp-indent-function'."
-  (let* ((form
-          (save-excursion
-            (goto-char (1+ (nth 1 state)))
-            (let ((start (point)))
-              (skip-syntax-forward "w_")
-              (and (> (point) start)
-                   (intern-soft
-                    (downcase
-                     (buffer-substring-no-properties start (point)))))))
-         (count (cdr (assq form mdl-indent-specs))))
-    (if count
-        (let ((lisp-body-indent mdl-body-indent))
-          (lisp-indent-specform count state indent-point))
+
+ (defun mdl--lisp-indent-function (indent-point state)
+  "Indent MDL/ZIL forms using historical MIT and Infocom conventions.
+Align `#DECL' forms with their enclosing `DEFINE', `DEFMAC', or
+`FUNCTION' opener; use `mdl-indent-specs' for forms with
+distinguished header arguments; delegate all other forms to
+`common-lisp-indent-function'."
+  (let* ((paren-start (nth 1 state))
+         (form-col (save-excursion
+                     (goto-char paren-start)
+                     (current-column)))
+         (form
+           (save-excursion
+            (goto-char (1+ paren-start))
+             (let ((start (point)))
+               (skip-syntax-forward "w_")
+               (and (> (point) start)
+                    (intern-soft
+                     (downcase
+                      (buffer-substring-no-properties start (point))))))))
+         (at-decl (save-excursion
+                    (goto-char indent-point)
+                    (skip-chars-forward " \t")
+                    (looking-at-p "#DECL\\_>"))))
+    (cond
+     ;; Historical MIT convention: `#DECL' aligns flush with enclosing `<DEFINE'/`<FUNCTION'.
+     ((and at-decl (memq form '(define defmac function)))
+      form-col)
+     ;; Forms with distinguished header arguments.
+     ((cdr (assq form mdl-indent-specs))
+      (lisp-indent-specform
+       (cdr (assq form mdl-indent-specs))
+       state
+       indent-point
+       nil))
+     ;; Standard vertical alignment under the first argument (`COND', `MAPF', `AND', etc.).
+     (t
       (common-lisp-indent-function indent-point state)))))
 
 ;;;; Major mode
@@ -503,10 +682,9 @@ arguments; delegate all other forms to `lisp-indent-function'."
 ;;;###autoload
 (define-derived-mode mdl-mode lisp-mode "MDL/ZIL"
   "Major mode for editing MDL/Muddle and ZIL source.
-
 Uses a conservative scanner for their shared reader syntax.
 It does not attempt to interpret runtime READ-TABLE!- settings."
-  
+
   :syntax-table mdl-mode-syntax-table
   :keymap mdl-mode-map
 
@@ -515,6 +693,9 @@ It does not attempt to interpret runtime READ-TABLE!- settings."
               #'mdl--syntax-propertise)
   (setq-local syntax-propertize-extend-region-functions
               '(mdl--extend-syntax-region))
+
+  ;; for multiline comments
+  (setq-local font-lock-multiline t)
 
   ;; MDL-specific font lock.
   (setq-local font-lock-defaults
@@ -531,18 +712,25 @@ It does not attempt to interpret runtime READ-TABLE!- settings."
   (setq-local comment-start-skip ";+\\s-*")
   (setq-local comment-use-syntax t)
   
-  ;; Delimiter visualisation.
-  (when (fboundp 'rainbow-delimiters-mode)
-    (rainbow-delimiters-mode 1))
-
   ;; Indentation
   (setq-local lisp-indent-function #'mdl--lisp-indent-function)
   (setq-local indent-line-function #'lisp-indent-line))
 
+
+;;; File associations
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.mud\\'" . mdl-mode))
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.zil\\'" . mdl-mode))
+
+;;;###autoload
+(defun mdl-mode-toggle ()
+  "Toggle `mdl-mode' in the current buffer.
+If `mdl-mode' is already active, switch back to `fundamental-mode'."
+  (interactive)
+  (if (derived-mode-p 'mdl-mode)
+      (fundamental-mode)
+    (mdl-mode)))
 
 (provide 'mdl-mode)
 
