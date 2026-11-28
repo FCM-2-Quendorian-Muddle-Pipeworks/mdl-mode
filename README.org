@@ -7,7 +7,7 @@ Preliminary version. But understands a lot of MDL/ZIL, including special forms a
 
 ZIL = Zork Implementation Language, Infocom's "streamlined" version of MDL.]
 
-#+begin_src mdl
+#+begin_src zil
 <DEFINE A-PICTURE-IS-WORTH-A-THOUSAND-WORDS
         ("TUPLE" IMG-SPECS
          "OPTIONAL" (README-PATH "README.ORG")
