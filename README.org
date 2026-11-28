@@ -1,0 +1,49 @@
+* MDL-MODE
+A major mode for editing [[https://en.wikipedia.org/wiki/MDL_(programming_language)][MDL]] and [[https://en.wikipedia.org/wiki/Z-machine#ZIL_and_ZIP,_ZILCH_and_ZAP][ZIL]] in Emacs.
+
+Preliminary version. But understands a lot of MDL/ZIL, including special forms and control macros, built-ins, strings, comments, &c. Of note, it properly treats =;= as non-line-based comment syntax, which  rather turns the next single MDL object immediately following it into a comment, whether that happens to include the rest of the line, only part of the line, or multiple lines.
+
+#+begin_src mdl
+<DEFINE A-PICTURE-IS-WORTH-A-THOUSAND-WORDS
+        ("TUPLE" IMG-SPECS
+         "OPTIONAL" (README-PATH "README.ORG")
+         "AUX" OUT-CH PAIR IMG-PATH DESC)
+    #DECL ((IMG-SPECS) <TUPLE [REST <PRIMTYPE LIST>]>
+           (README-PATH) STRING
+           (OUT-CH) <OR CHANNEL FALSE>
+           (PAIR) <PRIMTYPE LIST>
+           (IMG-PATH DESC) STRING)
+    <COND (<EMPTY? .IMG-SPECS>
+           #FALSE ("NO IMAGE SPECS PROVIDED"))
+          (<SET OUT-CH <OPEN "PRINTO" .README-PATH>>
+           <MAPF <>
+                 <FUNCTION (PAIR)
+                     #DECL ((PAIR) <PRIMTYPE LIST>)
+                     <SET IMG-PATH <1 .PAIR>>
+                     <SET DESC <2 .PAIR>>
+                     <CRLF .OUT-CH>
+                     <PRINC <STRING "#+CAPTION: " .DESC> .OUT-CH>
+                     <CRLF .OUT-CH>
+                     <PRINC <STRING "[[file:" .IMG-PATH "]]"> .OUT-CH>
+                     <CRLF .OUT-CH>>
+                 .IMG-SPECS>
+           <CLOSE .OUT-CH>
+           T)
+          (ELSE
+           #FALSE ("UNABLE TO OPEN README.ORG FOR APPEND"))>>
+
+;"Example invocation:"
+;<A-PICTURE-IS-WORTH-A-THOUSAND-WORDS
+    ("IMG/mdl-mode01.png" "Left: a bit of the original (1977) Zork code, `act1.mud'; Right: `celest.mud.73', part of some sort astronomical calculating software")
+    ("IMG/mdl-mode02.png" "bits of the ZIL port of ADVENTURE")
+    ("IMG/mdl-mode03.png" "bits of the Cloak of Darkness, a short modern IF game written for purposes of demonstrating how to write IF in ZIL")
+    ("IMG/mdl-mode04.png" "There is nothing unusual about the [mdl-mode04.png]")>
+#+end_src
+
+[[./IMG/mdl-mode01.png]]
+
+[[./IMG/mdl-mode02.png]]
+
+[[./IMG/mdl-mode03.png]]
+
+[[./IMG/mdl-mode04.png]]
