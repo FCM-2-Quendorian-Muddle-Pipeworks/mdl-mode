@@ -49,3 +49,63 @@ Preliminary version. But understands a lot of MDL/ZIL, including special forms a
 [[./IMG/mdl-mode03.png]]
 
 [[./IMG/mdl-mode04.png]]
+
+* Installation
+** MELPA
+[Not yet on MELPA. Stay tuned.]
+
+** vc-use-package
+With [[https://github.com/slotThe/vc-use-package][vc-use-package]] (probably the lightest-weight option):
+#+begin_src elisp
+(use-package mdl-mode
+  :vc (:fetcher github :repo "FCM-2-Quendorian-Muddle-Pipeworks/mdl-mode")
+  :ensure t
+  :config
+  ;; ....
+  )
+#+end_src
+
+** package-vc
+Or Emacs 30+'s built-in ~package-vc~ instead of vc-use-package:
+#+begin_src elisp
+(use-package mdl-mode
+  :vc (mdl-mode :fetcher github :repo "FCM-2-Quendorian-Muddle-Pipeworks/mdl-mode")
+  :ensure t
+  :config
+  ;; ....
+  )
+#+end_src
+
+** Elpaca
+You can also use an enhanced package manager, like [[https://github.com/progfolio/elpaca][elpaca]], to install directly from this git repo:
+#+begin_src elisp
+(use-package mdl-mode
+  :ensure (:host github :repo "FCM-2-Quendorian-Muddle-Pipeworks/mdl-mode")
+  :config
+  ;; ....
+  )
+#+end_src
+
+** Quelpa
+Or [[https://framagit.org/steckerhalter/quelpa-use-package][quelpa-use-package]]:
+
+#+BEGIN_SRC elisp
+(use-package mdl-mode
+  :quelpa (mdl-mode :fetcher github :repo "FCM-2-Quendorian-Muddle-Pipeworks/mdl-mode")
+  :ensure t
+  :config
+  ;; .....
+  )
+#+END_SRC
+
+** Manual
+With no special package management, you can add this to your configuration by cloning the git repo somewhere [e.g., =git clone https://github.com/FCM-2-Quendorian-Muddle-Pipeworks/mdl-mode.git ~/.emacs.d/lisp/muddle-mode= ] and putting it into your Emacs' load-path, e.g.,
+adding something like this to your =init.el= (assuming you put it into
+=~/.emacs.d/lisp/muddle-mode=):
+#+BEGIN_SRC elisp
+(add-to-list 'load-path
+            "~/.emacs.d/lisp/muddle-mode/")
+(require 'mdl-mode)
+;; .....
+#+END_SRC
+
