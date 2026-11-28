@@ -1,6 +1,8 @@
 ;;; mdl-mode.el --- Major mode for Muddle/MDL and ZIL -*- lexical-binding: t; -*-
 
+;; SPDX-License-Identifier: AGPL-3.0-or-later
 ;; Copyright (C) 2026 Benjamin Slade
+;; Full license text: https://www.gnu.org/licenses/agpl-3.0.en.html
 
 ;; Author: Benjamin Slade 
 ;; Maintainer: Benjamin Slade
