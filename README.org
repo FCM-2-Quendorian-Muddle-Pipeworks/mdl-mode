@@ -34,9 +34,11 @@ Preliminary version. But understands a lot of MDL/ZIL, including special forms a
 
 ;"Example invocation:"
 ;<A-PICTURE-IS-WORTH-A-THOUSAND-WORDS
-    ("IMG/mdl-mode01.png" "Left: a bit of the original (1977) Zork code, `act1.mud'; Right: `celest.mud.73', part of some sort astronomical calculating software")
+    ("IMG/mdl-mode01.png" "Left: a bit of the original (1977) Zork code, `act1.mud';
+      Right: `celest.mud.73', part of some sort astronomical calculating software")
     ("IMG/mdl-mode02.png" "bits of the ZIL port of ADVENTURE")
-    ("IMG/mdl-mode03.png" "bits of the Cloak of Darkness, a short modern IF game written for purposes of demonstrating how to write IF in ZIL")
+    ("IMG/mdl-mode03.png" "bits of the Cloak of Darkness, a short modern IF game
+      written for purposes of demonstrating how to write IF in ZIL")
     ("IMG/mdl-mode04.png" "There is nothing unusual about the [mdl-mode04.png]")>
 #+end_src
 
