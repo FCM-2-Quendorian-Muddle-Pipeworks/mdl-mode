@@ -54,6 +54,8 @@ ZIL = Zork Implementation Language, Infocom's "streamlined" version of MDL.]
 
 [[./IMG/mdl-mode04.png]]
 
+(Above screenshots taken in Emacs using the Modus Vivendi theme.)
+
 * Installation
 ** MELPA
 [Not yet on MELPA. Stay tuned.]
@@ -115,13 +117,30 @@ adding something like this to your =init.el= (assuming you put it into
 
 
 * MDL/ZIL resources, things of interest
-** [[https://github.com/FCM-2-Quendorian-Muddle-Pipeworks/convolution-mdl][Convolution]], an extended Confusion: minimal modern MDL interpreter [ *on this channel*! ]
+** Software
+*** [[https://github.com/FCM-2-Quendorian-Muddle-Pipeworks/convolution-mdl][Convolution]], an extended Confusion: minimal modern MDL interpreter [ *on this channel*! ]
 A fork of Confusion, Matthew T. Russotto’s C/C++ MDL interpreter implementation ("just enough MDL for Zork"), with some largely unnecessary and somewhat convoluted machinery intended to replace the shell scripts I originally designed to orchestrate basic UI and file management around running old versions of the text adventure/interactive fiction game Zork.
-** [[https://github.com/FCM-2-Quendorian-Muddle-Pipeworks/zork-vaxum-mdl][Zork: /vaxum/ MDL]], a friendly way to play mainframe Zorks [ *on this channel*! ]
+*** [[https://github.com/FCM-2-Quendorian-Muddle-Pipeworks/zork-vaxum-mdl][Zork: /vaxum/ MDL]], a friendly way to play mainframe Zorks [ *on this channel*! ]
 Uses Convolution (see above) for a slightly easier and much more convoluted way to play old MDL mainframe Zorks.
-** [[https://github.com/MITDDC/mdl-1971-1987][MDL files, 1971-1987]]
+*** [[https://github.com/MITDDC/mdl-1971-1987][MDL files, 1971-1987]]
 A repository containing a set of files from 1971-1987 that consist of the source and related files for the MDL programming language also known as Muddle/MDL. Most files were originally created on the ITS operating system but some may have been from TOPS-20 or other later operating systems.
-** [[https://the-infocom-files.github.io/][The Infocom Files]]
+*** [[https://the-infocom-files.github.io/][The Infocom Files]]
 ZIL source-code for Infocom's old interactive fiction/text adventure games.
-** [[https://zilf.io][ZILF]], a ZIL compiler & tool-chain
+*** [[https://zilf.io][ZILF]], a ZIL compiler & tool-chain
 Tara McGrew's modern ZIL/ZAP/Z-machine tool-chain, including a compiler for ZIL (“ZILF” itself), an assembler for Infocom’s Z-machine assembly syntax (“ZAPF”), and a library of ZIL code written from scratch that can be used to develop new games (“the ZILF library”, or “zillib”).
+
+** Documentation
+*** MDL Manuals and Language Documentation
+**** [[https://www.ifarchive.org/if-archive/programming/mdl/manuals/][MDL Manuals (IF Archive)]] :: Collection of historical MDL manuals and documentation.
+**** [[https://www.ifarchive.org/if-archive/infocom/info/MDL_Primer_and_Manual.pdf][MDL Primer and Manual (1977)]] :: Stu Galley and Greg Pfister.
+**** [[https://www.ifarchive.org/if-archive/infocom/info/MDL_Programming_Language.pdf][The MDL Programming Language (1979)]] :: Stu Galley and Greg Pfister.
+**** [[https://www.ifarchive.org/if-archive/infocom/info/MDL_Programming_Primer.pdf][MDL Programming Language Primer (1980)]] :: Michael Dornbrook and Marc Blank.
+**** [[https://www.ifarchive.org/if-archive/infocom/info/MDL_Programming_Environment.pdf][The MDL Programming Environment (1980)]] :: David Lebling.
+**** [[https://mdl-language.readthedocs.io/en/latest/][The MDL Programming Language (HTML)]] :: Searchable online transcription of the language manual.
+
+*** Historical MDL Research and Implementations
+**** [[https://softwarepreservation.computerhistory.org/LISP/maclisp_family.html][Computer History Museum — MacLisp Family]] :: Historical documentation, manuals, source-code archives, and references relating to MDL and related Lisp-family languages.
+**** [[https://archive.org/details/DTIC_ADA050191][A Dynamic Debugging System for MDL (1978)]] :: Joel Mayer Berez; historical research relevant to runtime inspection and debugging.
+**** [[https://hdl.handle.net/1721.1/149571][The MDL Programming Language — MIT Technical Report 293 (1979)]] :: Original MIT technical report.
+**** [[https://dspace.mit.edu/entities/publication/f519795f-1aa6-4296-9bc2-def906240780][The MDL Programming Environment — MIT Technical Report 294 (1980)]] :: Original MIT technical report.
+
